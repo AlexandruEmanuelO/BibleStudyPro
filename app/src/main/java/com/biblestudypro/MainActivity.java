@@ -11,10 +11,12 @@ import android.widget.*;
 import android.content.SharedPreferences;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -80,10 +82,10 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences("BibleStudyPro", MODE_PRIVATE);
 
-        fontSize = prefs.getInt("fontSize", 17);
-        verseSpacing = prefs.getInt("verseSpacing", 8);
-        appTheme = prefs.getString("appTheme", "light");
-        fontStyle = prefs.getString("fontStyle", "normal");
+        fontSize = prefs.getInt("fontSize",17);
+        verseSpacing = prefs.getInt("verseSpacing",8);
+        appTheme = prefs.getString("appTheme","light");
+        fontStyle = prefs.getString("fontStyle","normal");
 
         getWindow().setStatusBarColor(Color.rgb(25,39,58));
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -94,6 +96,8 @@ public class MainActivity extends Activity {
         showMenu();
     }
 
+    // INCARCAREA BIBLIEI
+
     private void loadBible() {
         try {
             InputStream input = getAssets().open("RON_WP_bible.json");
@@ -103,7 +107,7 @@ public class MainActivity extends Activity {
             int length;
 
             while ((length = input.read(buffer)) != -1) {
-                output.write(buffer, 0, length);
+                output.write(buffer,0,length);
             }
 
             input.close();
@@ -153,6 +157,8 @@ public class MainActivity extends Activity {
 
         return null;
     }
+
+    // ASPECT
 
     private int backgroundColor() {
         if (appTheme.equals("dark")) {
@@ -216,7 +222,7 @@ public class MainActivity extends Activity {
         content.setBackgroundColor(backgroundColor());
     }
 
-    private TextView textView(String text, int size) {
+    private TextView textView(String text,int size) {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(size);
@@ -235,7 +241,7 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    private void addButton(String text, Runnable action) {
+    private void addButton(String text,Runnable action) {
         Button b = button(text);
         b.setOnClickListener(v -> action.run());
 
@@ -254,17 +260,20 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(-1,-2));
     }
 
+    // MENIU
+
     private void showMenu() {
         clearScreen("BIBLE STUDY PRO");
 
-        addButton("📖 Biblia", this::showBible);
-        addButton("🔎 Căutare în Biblie", this::showSearch);
-        addButton("📝 Note personale", this::showNotes);
-        addButton("🔖 Marcaje", this::showBookmarks);
-        addButton("📚 Dicționar", () -> comingSoon("Dicționar"));
-        addButton("📖 Concordanță", () -> comingSoon("Concordanță"));
-        addButton("✍ Comentarii", this::showCommentaries);
-        addButton("⚙ Setări", this::showSettings);
+        addButton("📖 Biblia",this::showBible);
+        addButton("🔎 Căutare în Biblie",this::showSearch);
+        addButton("📝 Note personale",this::showNotes);
+        addButton("🔖 Marcaje",this::showBookmarks);
+        addButton("📚 Dicționar",
+            () -> comingSoon("Dicționar"));
+        addButton("📖 Concordanță",this::showConcordance);
+        addButton("✍ Comentarii",this::showCommentaries);
+        addButton("⚙ Setări",this::showSettings);
 
         TextView info = textView(
             "Studiu biblic în limba română",15
@@ -284,17 +293,46 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    // UTILITARE BIBLICE
+
+    private ArrayList<Integer> getNumbers(JSONObject object) {
+        ArrayList<Integer> numbers = new ArrayList<>();
+        Iterator<String> iterator = object.keys();
+
+        while (iterator.hasNext()) {
+            try {
+                numbers.add(Integer.parseInt(iterator.next()));
+            } catch (Exception ignored) {}
+        }
+
+        Collections.sort(numbers);
+        return numbers;
+    }
+
+    private String getBookName(String key) {
+        int index = bookKeys.indexOf(key);
+
+        if (index >= 0) return bookNames.get(index);
+        return key;
+    }
+
+    private JSONObject getChapter(String book,int chapter) throws Exception {
+        return bible.getJSONObject(book)
+            .getJSONObject(String.valueOf(chapter));
+    }
+
+    private ArrayList<Integer> getChapterNumbers(String book) throws Exception {
+        return getNumbers(bible.getJSONObject(book));
+    }
+
     // BIBLIA
 
     private void showBible() {
         if (bible == null || bookKeys.isEmpty()) {
-            clearScreen("Biblia");
-
+            clearScreen("BIBLIA");
             content.addView(textView(
-                "Eroare la încărcarea Bibliei:\n" + loadError,
-                15
+                "Eroare la încărcarea Bibliei:\n" + loadError,15
             ));
-
             addBackButton();
             return;
         }
@@ -304,12 +342,9 @@ public class MainActivity extends Activity {
 
         Spinner bookSpinner = new Spinner(this);
 
-        ArrayAdapter<String> bookAdapter =
-            new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                bookNames
-            );
+        ArrayAdapter<String> bookAdapter = new ArrayAdapter<>(
+            this,android.R.layout.simple_spinner_item,bookNames
+        );
 
         bookAdapter.setDropDownViewResource(
             android.R.layout.simple_spinner_dropdown_item
@@ -334,12 +369,10 @@ public class MainActivity extends Activity {
 
                 public void onItemSelected(
                     android.widget.AdapterView<?> parent,
-                    View view,
-                    int position,
-                    long id) {
+                    View view,int position,long id) {
 
                     currentBook = bookKeys.get(position);
-                    loadChapters(chapterSpinner, versesContainer);
+                    loadChapters(chapterSpinner);
                 }
             }
         );
@@ -351,12 +384,17 @@ public class MainActivity extends Activity {
 
                 public void onItemSelected(
                     android.widget.AdapterView<?> parent,
-                    View view,
-                    int position,
-                    long id) {
+                    View view,int position,long id) {
 
-                    currentChapter = position + 1;
-                    displayVerses(versesContainer);
+                    try {
+                        ArrayList<Integer> chapters =
+                            getChapterNumbers(currentBook);
+
+                        if (position < chapters.size()) {
+                            currentChapter = chapters.get(position);
+                            displayVerses(versesContainer);
+                        }
+                    } catch (Exception ignored) {}
                 }
             }
         );
@@ -364,34 +402,20 @@ public class MainActivity extends Activity {
         addBackButton();
     }
 
-    private void loadChapters(
-        Spinner chapterSpinner,
-        LinearLayout target) {
-
+    private void loadChapters(Spinner chapterSpinner) {
         try {
-            JSONObject book = bible.getJSONObject(currentBook);
+            ArrayList<Integer> chapters =
+                getChapterNumbers(currentBook);
 
-            ArrayList<Integer> chapters = new ArrayList<>();
-            Iterator<String> iterator = book.keys();
-
-            while (iterator.hasNext()) {
-                chapters.add(Integer.parseInt(iterator.next()));
-            }
-
-            Collections.sort(chapters);
-
-            ArrayList<String> chapterNames = new ArrayList<>();
+            ArrayList<String> names = new ArrayList<>();
 
             for (Integer chapter : chapters) {
-                chapterNames.add(String.valueOf(chapter));
+                names.add(String.valueOf(chapter));
             }
 
-            ArrayAdapter<String> adapter =
-                new ArrayAdapter<>(
-                    this,
-                    android.R.layout.simple_spinner_item,
-                    chapterNames
-                );
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this,android.R.layout.simple_spinner_item,names
+            );
 
             adapter.setDropDownViewResource(
                 android.R.layout.simple_spinner_dropdown_item
@@ -410,34 +434,19 @@ public class MainActivity extends Activity {
         try {
             target.removeAllViews();
 
-            JSONObject book = bible.getJSONObject(currentBook);
-            JSONObject chapter = book.getJSONObject(
-                String.valueOf(currentChapter)
+            JSONObject chapter = getChapter(
+                currentBook,currentChapter
             );
 
-            int index = bookKeys.indexOf(currentBook);
-
-            String name = index >= 0
-                ? bookNames.get(index)
-                : currentBook;
-
             TextView heading = textView(
-                name + " - Capitolul " + currentChapter,20
+                getBookName(currentBook) +
+                " - Capitolul " + currentChapter,20
             );
 
             heading.setTypeface(null,Typeface.BOLD);
             target.addView(heading);
 
-            ArrayList<Integer> numbers = new ArrayList<>();
-            Iterator<String> iterator = chapter.keys();
-
-            while (iterator.hasNext()) {
-                numbers.add(Integer.parseInt(iterator.next()));
-            }
-
-            Collections.sort(numbers);
-
-            for (Integer number : numbers) {
+            for (Integer number : getNumbers(chapter)) {
                 String verse = chapter.getString(
                     String.valueOf(number)
                 );
@@ -455,21 +464,38 @@ public class MainActivity extends Activity {
                     new LinearLayout.LayoutParams(36,-2));
 
                 TextView verseText = textView(verse,fontSize);
-                verseText.setSingleLine(false);
                 verseText.setLineSpacing(5,1.0f);
-
                 setVerseFont(verseText);
 
                 row.addView(verseText,
                     new LinearLayout.LayoutParams(0,-2,1));
+
+                Button mark = button(
+                    isBookmarked(currentBook,currentChapter,number)
+                        ? "★" : "☆"
+                );
+
+                mark.setTextSize(19);
+                mark.setMinWidth(42);
+                mark.setPadding(0,0,0,0);
+
+                mark.setOnClickListener(v -> {
+                    toggleBookmark(currentBook,currentChapter,number);
+                    mark.setText(
+                        isBookmarked(currentBook,currentChapter,number)
+                            ? "★" : "☆"
+                    );
+                });
+
+                row.addView(mark,
+                    new LinearLayout.LayoutParams(-2,-2));
 
                 target.addView(row);
 
                 View line = new View(this);
                 line.setBackgroundColor(
                     appTheme.equals("dark")
-                        ? Color.DKGRAY
-                        : Color.LTGRAY
+                        ? Color.DKGRAY : Color.LTGRAY
                 );
 
                 target.addView(line,
@@ -491,7 +517,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // CAUTARE
+    // CAUTARE SIMPLA
 
     private void showSearch() {
         clearScreen("CĂUTARE");
@@ -521,20 +547,22 @@ public class MainActivity extends Activity {
             int count = 0;
 
             try {
+                String normalizedQuery = normalizeSearch(query);
+
                 for (int i = 0; i < bookKeys.size(); i++) {
                     JSONObject book = bible.getJSONObject(bookKeys.get(i));
-                    Iterator<String> chapters = book.keys();
 
-                    while (chapters.hasNext()) {
-                        String chapterNo = chapters.next();
-                        JSONObject chapter = book.getJSONObject(chapterNo);
-                        Iterator<String> verses = chapter.keys();
+                    for (Integer chapterNo : getNumbers(book)) {
+                        JSONObject chapter = book.getJSONObject(
+                            String.valueOf(chapterNo)
+                        );
 
-                        while (verses.hasNext()) {
-                            String verseNo = verses.next();
-                            String verse = chapter.getString(verseNo);
+                        for (Integer verseNo : getNumbers(chapter)) {
+                            String verse = chapter.getString(
+                                String.valueOf(verseNo)
+                            );
 
-                            if (verse.toLowerCase().contains(query.toLowerCase())) {
+                            if (normalizeSearch(verse).contains(normalizedQuery)) {
                                 TextView result = textView(
                                     bookNames.get(i) + " " +
                                     chapterNo + ":" + verseNo +
@@ -555,15 +583,12 @@ public class MainActivity extends Activity {
                     if (count >= 100) break;
                 }
 
-                if (count == 0) {
-                    results.addView(textView(
-                        "Nu am găsit rezultate.",16
-                    ));
-                } else {
-                    results.addView(textView(
-                        "Rezultate: " + count,15
-                    ));
-                }
+                results.addView(textView(
+                    count == 0
+                        ? "Nu am găsit rezultate."
+                        : "Rezultate afișate: " + count,
+                    15
+                ));
 
             } catch (Exception e) {
                 results.addView(textView(
@@ -575,7 +600,7 @@ public class MainActivity extends Activity {
         addBackButton();
     }
 
-    // NOTE
+    // NOTE PERSONALE
 
     private void showNotes() {
         clearScreen("NOTE PERSONALE");
@@ -606,13 +631,330 @@ public class MainActivity extends Activity {
 
     // MARCAJE
 
+    private JSONArray getBookmarks() {
+        try {
+            return new JSONArray(
+                prefs.getString("bookmarks","[]")
+            );
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    private String bookmarkKey(
+        String book,int chapter,int verse) {
+
+        return book + "|" + chapter + "|" + verse;
+    }
+
+    private boolean isBookmarked(
+        String book,int chapter,int verse) {
+
+        String wanted = bookmarkKey(book,chapter,verse);
+        JSONArray bookmarks = getBookmarks();
+
+        for (int i = 0; i < bookmarks.length(); i++) {
+            if (wanted.equals(bookmarks.optString(i))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void toggleBookmark(
+        String book,int chapter,int verse) {
+
+        String wanted = bookmarkKey(book,chapter,verse);
+        JSONArray old = getBookmarks();
+        JSONArray updated = new JSONArray();
+
+        boolean found = false;
+
+        for (int i = 0; i < old.length(); i++) {
+            String item = old.optString(i);
+
+            if (item.equals(wanted)) {
+                found = true;
+            } else {
+                updated.put(item);
+            }
+        }
+
+        if (!found) {
+            updated.put(wanted);
+            Toast.makeText(this,
+                "Verset adăugat la marcaje.",
+                Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this,
+                "Marcaj eliminat.",
+                Toast.LENGTH_SHORT).show();
+        }
+
+        prefs.edit()
+            .putString("bookmarks",updated.toString())
+            .apply();
+    }
+
     private void showBookmarks() {
         clearScreen("MARCAJE");
 
+        JSONArray bookmarks = getBookmarks();
+
+        if (bookmarks.length() == 0) {
+            content.addView(textView(
+                "Nu ai salvat încă niciun verset.\n\n" +
+                "Deschide Biblia și apasă ☆ lângă un verset.",
+                16
+            ));
+            addBackButton();
+            return;
+        }
+
         content.addView(textView(
-            "Marcajele pe versete vor fi dezvoltate într-o versiune viitoare.",
+            "Versete salvate: " + bookmarks.length(),17
+        ));
+
+        for (int i = 0; i < bookmarks.length(); i++) {
+            String item = bookmarks.optString(i);
+            String[] parts = item.split("\\|");
+
+            if (parts.length != 3) continue;
+
+            String book = parts[0];
+            int chapterNo;
+            int verseNo;
+
+            try {
+                chapterNo = Integer.parseInt(parts[1]);
+                verseNo = Integer.parseInt(parts[2]);
+            } catch (Exception e) {
+                continue;
+            }
+
+            String verseText;
+
+            try {
+                verseText = getChapter(book,chapterNo)
+                    .getString(String.valueOf(verseNo));
+            } catch (Exception e) {
+                verseText = "Text indisponibil.";
+            }
+
+            LinearLayout itemLayout = new LinearLayout(this);
+            itemLayout.setOrientation(LinearLayout.VERTICAL);
+            itemLayout.setPadding(6,10,6,10);
+
+            TextView reference = textView(
+                getBookName(book) + " " +
+                chapterNo + ":" + verseNo,17
+            );
+
+            reference.setTypeface(null,Typeface.BOLD);
+
+            itemLayout.addView(reference);
+            itemLayout.addView(textView(verseText,16));
+
+            Button remove = button("Șterge marcajul");
+
+            final String savedBook = book;
+            final int savedChapter = chapterNo;
+            final int savedVerse = verseNo;
+
+            remove.setOnClickListener(v -> {
+                toggleBookmark(
+                    savedBook,savedChapter,savedVerse
+                );
+                showBookmarks();
+            });
+
+            itemLayout.addView(remove);
+            content.addView(itemLayout);
+
+            View line = new View(this);
+            line.setBackgroundColor(Color.LTGRAY);
+            content.addView(line,
+                new LinearLayout.LayoutParams(-1,1));
+        }
+
+        addBackButton();
+    }
+
+    // CONCORDANTA BIBLICA
+
+    private String normalizeSearch(String value) {
+        String result = Normalizer.normalize(
+            value.toLowerCase(),
+            Normalizer.Form.NFD
+        );
+
+        return result
+            .replaceAll("\\p{M}+","")
+            .replace("ş","s")
+            .replace("ţ","t")
+            .trim()
+            .replaceAll("\\s+"," ");
+    }
+
+    private int countOccurrences(String text,String query) {
+        if (query.isEmpty()) return 0;
+
+        int count = 0;
+        int position = 0;
+
+        while ((position = text.indexOf(query,position)) != -1) {
+            count++;
+            position += query.length();
+        }
+
+        return count;
+    }
+
+    private void showConcordance() {
+        clearScreen("CONCORDANȚĂ BIBLICĂ");
+
+        content.addView(textView(
+            "Caută un cuvânt sau o expresie în întreaga Biblie.",
             16
         ));
+
+        EditText input = new EditText(this);
+        input.setHint("Exemplu: dragoste, credință, Dumnezeu");
+        input.setSingleLine(true);
+        content.addView(input);
+
+        content.addView(textView("Caută în:",15));
+
+        Spinner filter = new Spinner(this);
+
+        String[] options = {
+            "Toată Biblia",
+            "Vechiul Testament",
+            "Noul Testament"
+        };
+
+        ArrayAdapter<String> filterAdapter = new ArrayAdapter<>(
+            this,android.R.layout.simple_spinner_item,options
+        );
+
+        filterAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+
+        filter.setAdapter(filterAdapter);
+        content.addView(filter);
+
+        Button search = button("Caută în concordanță");
+        content.addView(search);
+
+        TextView summary = textView("",16);
+        summary.setTypeface(null,Typeface.BOLD);
+        content.addView(summary);
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results);
+
+        search.setOnClickListener(v -> {
+            String query = normalizeSearch(
+                input.getText().toString()
+            );
+
+            results.removeAllViews();
+            summary.setText("");
+
+            if (query.length() < 2) {
+                summary.setText(
+                    "Scrie cel puțin două caractere."
+                );
+                return;
+            }
+
+            int totalOccurrences = 0;
+            int totalVerses = 0;
+
+            try {
+                for (int i = 0; i < bookKeys.size(); i++) {
+
+                    boolean oldTestament = i < 39;
+                    int selectedFilter =
+                        filter.getSelectedItemPosition();
+
+                    if (selectedFilter == 1 && !oldTestament) continue;
+                    if (selectedFilter == 2 && oldTestament) continue;
+
+                    JSONObject book = bible.getJSONObject(bookKeys.get(i));
+
+                    boolean headingAdded = false;
+
+                    for (Integer chapterNo : getNumbers(book)) {
+                        JSONObject chapter = book.getJSONObject(
+                            String.valueOf(chapterNo)
+                        );
+
+                        for (Integer verseNo : getNumbers(chapter)) {
+                            String verse = chapter.getString(
+                                String.valueOf(verseNo)
+                            );
+
+                            int occurrences = countOccurrences(
+                                normalizeSearch(verse),query
+                            );
+
+                            if (occurrences > 0) {
+                                if (!headingAdded) {
+                                    TextView heading = textView(
+                                        "\n" + bookNames.get(i),18
+                                    );
+                                    heading.setTypeface(
+                                        null,Typeface.BOLD
+                                    );
+                                    results.addView(heading);
+                                    headingAdded = true;
+                                }
+
+                                TextView result = textView(
+                                    bookNames.get(i) + " " +
+                                    chapterNo + ":" + verseNo +
+                                    "  (" + occurrences + ")\n" +
+                                    verse,
+                                    15
+                                );
+
+                                result.setLineSpacing(4,1.0f);
+                                results.addView(result);
+
+                                View line = new View(this);
+                                line.setBackgroundColor(Color.LTGRAY);
+                                results.addView(line,
+                                    new LinearLayout.LayoutParams(-1,1));
+
+                                totalOccurrences += occurrences;
+                                totalVerses++;
+                            }
+                        }
+                    }
+                }
+
+                summary.setText(
+                    "TOTAL APARIȚII: " + totalOccurrences +
+                    "\nVERSETЕ GĂSITE: " + totalVerses
+                );
+
+                if (totalVerses == 0) {
+                    results.addView(textView(
+                        "Nu am găsit nicio apariție.",16
+                    ));
+                }
+
+            } catch (Exception e) {
+                results.addView(textView(
+                    "Eroare la concordanță: " + e.getMessage(),
+                    14
+                ));
+            }
+        });
 
         addBackButton();
     }
@@ -640,12 +982,9 @@ public class MainActivity extends Activity {
 
         Spinner bookSpinner = new Spinner(this);
 
-        ArrayAdapter<String> bookAdapter =
-            new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                bookNames
-            );
+        ArrayAdapter<String> bookAdapter = new ArrayAdapter<>(
+            this,android.R.layout.simple_spinner_item,bookNames
+        );
 
         bookAdapter.setDropDownViewResource(
             android.R.layout.simple_spinner_dropdown_item
@@ -670,22 +1009,12 @@ public class MainActivity extends Activity {
 
         Runnable updateCommentary = () -> {
             try {
-                if (currentBook.isEmpty()) return;
+                JSONObject chapter = getChapter(
+                    currentBook,currentChapter
+                );
 
-                JSONObject chapter = bible
-                    .getJSONObject(currentBook)
-                    .getJSONObject(String.valueOf(currentChapter));
-
+                ArrayList<Integer> verseNumbers = getNumbers(chapter);
                 int selected = verseSpinner.getSelectedItemPosition();
-
-                ArrayList<Integer> verseNumbers = new ArrayList<>();
-                Iterator<String> keys = chapter.keys();
-
-                while (keys.hasNext()) {
-                    verseNumbers.add(Integer.parseInt(keys.next()));
-                }
-
-                Collections.sort(verseNumbers);
 
                 if (selected < 0 || selected >= verseNumbers.size()) return;
 
@@ -695,9 +1024,7 @@ public class MainActivity extends Activity {
                 );
 
                 displayCommentary(
-                    commentaryArea,
-                    verseNumber,
-                    verseText
+                    commentaryArea,verseNumber,verseText
                 );
 
             } catch (Exception e) {
@@ -710,31 +1037,20 @@ public class MainActivity extends Activity {
 
         Runnable updateVerses = () -> {
             try {
-                JSONObject chapter = bible
-                    .getJSONObject(currentBook)
-                    .getJSONObject(String.valueOf(currentChapter));
+                JSONObject chapter = getChapter(
+                    currentBook,currentChapter
+                );
 
-                ArrayList<Integer> verseNumbers = new ArrayList<>();
-                Iterator<String> keys = chapter.keys();
-
-                while (keys.hasNext()) {
-                    verseNumbers.add(Integer.parseInt(keys.next()));
-                }
-
-                Collections.sort(verseNumbers);
-
+                ArrayList<Integer> verseNumbers = getNumbers(chapter);
                 ArrayList<String> names = new ArrayList<>();
 
                 for (Integer number : verseNumbers) {
                     names.add("Versetul " + number);
                 }
 
-                ArrayAdapter<String> adapter =
-                    new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_spinner_item,
-                        names
-                    );
+                ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                    this,android.R.layout.simple_spinner_item,names
+                );
 
                 adapter.setDropDownViewResource(
                     android.R.layout.simple_spinner_dropdown_item
@@ -756,23 +1072,13 @@ public class MainActivity extends Activity {
 
                 public void onItemSelected(
                     android.widget.AdapterView<?> parent,
-                    View view,
-                    int position,
-                    long id) {
+                    View view,int position,long id) {
 
                     currentBook = bookKeys.get(position);
 
                     try {
-                        JSONObject book = bible.getJSONObject(currentBook);
-
-                        ArrayList<Integer> chapters = new ArrayList<>();
-                        Iterator<String> keys = book.keys();
-
-                        while (keys.hasNext()) {
-                            chapters.add(Integer.parseInt(keys.next()));
-                        }
-
-                        Collections.sort(chapters);
+                        ArrayList<Integer> chapters =
+                            getChapterNumbers(currentBook);
 
                         ArrayList<String> names = new ArrayList<>();
 
@@ -780,12 +1086,11 @@ public class MainActivity extends Activity {
                             names.add(String.valueOf(chapter));
                         }
 
-                        ArrayAdapter<String> adapter =
-                            new ArrayAdapter<>(
-                                MainActivity.this,
-                                android.R.layout.simple_spinner_item,
-                                names
-                            );
+                        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                            MainActivity.this,
+                            android.R.layout.simple_spinner_item,
+                            names
+                        );
 
                         adapter.setDropDownViewResource(
                             android.R.layout.simple_spinner_dropdown_item
@@ -809,12 +1114,17 @@ public class MainActivity extends Activity {
 
                 public void onItemSelected(
                     android.widget.AdapterView<?> parent,
-                    View view,
-                    int position,
-                    long id) {
+                    View view,int position,long id) {
 
-                    currentChapter = position + 1;
-                    updateVerses.run();
+                    try {
+                        ArrayList<Integer> chapters =
+                            getChapterNumbers(currentBook);
+
+                        if (position < chapters.size()) {
+                            currentChapter = chapters.get(position);
+                            updateVerses.run();
+                        }
+                    } catch (Exception ignored) {}
                 }
             }
         );
@@ -826,9 +1136,7 @@ public class MainActivity extends Activity {
 
                 public void onItemSelected(
                     android.widget.AdapterView<?> parent,
-                    View view,
-                    int position,
-                    long id) {
+                    View view,int position,long id) {
 
                     updateCommentary.run();
                 }
@@ -839,20 +1147,13 @@ public class MainActivity extends Activity {
     }
 
     private void displayCommentary(
-        LinearLayout area,
-        int verseNumber,
-        String verseText) {
+        LinearLayout area,int verseNumber,String verseText) {
 
         area.removeAllViews();
 
-        int index = bookKeys.indexOf(currentBook);
-
-        String bookName = index >= 0
-            ? bookNames.get(index)
-            : currentBook;
-
         String reference =
-            bookName + " " + currentChapter + ":" + verseNumber;
+            getBookName(currentBook) + " " +
+            currentChapter + ":" + verseNumber;
 
         addCommentaryHeading(area,reference);
 
@@ -862,11 +1163,7 @@ public class MainActivity extends Activity {
             currentBook,currentChapter,verseNumber
         );
 
-        addCommentarySection(
-            area,
-            "EXPLICAȚIE",
-            commentary
-        );
+        addCommentarySection(area,"EXPLICAȚIE",commentary);
 
         addCommentarySection(
             area,
@@ -880,18 +1177,14 @@ public class MainActivity extends Activity {
             "Gândește-te cum se poate reflecta adevărul acestui pasaj în credința, alegerile și comportamentul tău de zi cu zi."
         );
 
-        TextView source = textView(
+        area.addView(textView(
             "Notă: explicațiile afișate sunt materiale de studiu redactate pentru aplicație, nu citate dintr-un comentariu publicat.",
             12
-        );
-
-        source.setTextColor(foregroundColor());
-        area.addView(source);
+        ));
     }
 
     private void addCommentaryHeading(
-        LinearLayout area,
-        String title) {
+        LinearLayout area,String title) {
 
         TextView heading = textView(title,20);
         heading.setTypeface(null,Typeface.BOLD);
@@ -900,9 +1193,7 @@ public class MainActivity extends Activity {
     }
 
     private void addCommentarySection(
-        LinearLayout area,
-        String title,
-        String body) {
+        LinearLayout area,String title,String body) {
 
         TextView heading = textView(title,16);
         heading.setTypeface(null,Typeface.BOLD);
@@ -916,9 +1207,7 @@ public class MainActivity extends Activity {
 
         View line = new View(this);
         line.setBackgroundColor(
-            appTheme.equals("dark")
-                ? Color.DKGRAY
-                : Color.LTGRAY
+            appTheme.equals("dark") ? Color.DKGRAY : Color.LTGRAY
         );
 
         LinearLayout.LayoutParams p =
@@ -929,9 +1218,7 @@ public class MainActivity extends Activity {
     }
 
     private String getCommentary(
-        String book,
-        int chapter,
-        int verse) {
+        String book,int chapter,int verse) {
 
         String key = book + "|" + chapter + "|" + verse;
 
@@ -996,7 +1283,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // SETĂRI
+    // SETARI
 
     private void showSettings() {
         clearScreen("SETĂRI");
@@ -1029,7 +1316,7 @@ public class MainActivity extends Activity {
 
         content.addView(themes);
 
-        themes.setOnCheckedChangeListener((group, checkedId) -> {
+        themes.setOnCheckedChangeListener((group,checkedId) -> {
             RadioButton selected = group.findViewById(checkedId);
 
             if (selected != null) {
@@ -1121,12 +1408,9 @@ public class MainActivity extends Activity {
 
         Spinner fontSpinner = new Spinner(this);
 
-        ArrayAdapter<String> fontAdapter =
-            new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                fontNames
-            );
+        ArrayAdapter<String> fontAdapter = new ArrayAdapter<>(
+            this,android.R.layout.simple_spinner_item,fontNames
+        );
 
         fontAdapter.setDropDownViewResource(
             android.R.layout.simple_spinner_dropdown_item
