@@ -1,13 +1,14 @@
-
 package com.biblestudypro;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
-import android.text.TextUtils;
+import android.content.SharedPreferences;
 
 import org.json.JSONObject;
 
@@ -17,78 +18,77 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.Comparator;
 
 public class MainActivity extends Activity {
 
     private JSONObject bible;
+    private String loadError = "";
 
     private LinearLayout root;
-    private LinearLayout versesLayout;
+    private LinearLayout content;
+    private LinearLayout versesContainer;
+
+    private SharedPreferences prefs;
+
+    private ArrayList<String> bookKeys = new ArrayList<>();
+    private ArrayList<String> bookNames = new ArrayList<>();
+
+    private String currentBook = "";
+    private int currentChapter = 1;
+
     private Spinner bookSpinner;
     private Spinner chapterSpinner;
-    private EditText searchBox;
-    private TextView status;
-
-    private final ArrayList<String> bookKeys = new ArrayList<>();
-    private final ArrayList<String> chapterKeys = new ArrayList<>();
-    private final ArrayList<String> displayNames = new ArrayList<>();
 
     private final String[] englishBooks = {
         "Genesis","Exodus","Leviticus","Numbers","Deuteronomy",
-        "Joshua","Judges","Ruth","1Samuel","2Samuel",
-        "1Kings","2Kings","1Chronicles","2Chronicles","Ezra",
-        "Nehemiah","Esther","Job","Psalms","Proverbs",
-        "Ecclesiastes","SongofSolomon","Isaiah","Jeremiah",
+        "Joshua","Judges","Ruth","1 Samuel","2 Samuel",
+        "1 Kings","2 Kings","1 Chronicles","2 Chronicles",
+        "Ezra","Nehemiah","Esther","Job","Psalms","Proverbs",
+        "Ecclesiastes","Song of Solomon","Isaiah","Jeremiah",
         "Lamentations","Ezekiel","Daniel","Hosea","Joel",
-        "Amos","Obadiah","Jonah","Micah","Nahum",
-        "Habakkuk","Zephaniah","Haggai","Zechariah","Malachi",
-        "Matthew","Mark","Luke","John","Acts",
-        "Romans","1Corinthians","2Corinthians","Galatians",
-        "Ephesians","Philippians","Colossians",
-        "1Thessalonians","2Thessalonians","1Timothy","2Timothy",
-        "Titus","Philemon","Hebrews","James","1Peter",
-        "2Peter","1John","2John","3John","Jude","Revelation"
+        "Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk",
+        "Zephaniah","Haggai","Zechariah","Malachi",
+        "Matthew","Mark","Luke","John","Acts","Romans",
+        "1 Corinthians","2 Corinthians","Galatians","Ephesians",
+        "Philippians","Colossians","1 Thessalonians",
+        "2 Thessalonians","1 Timothy","2 Timothy","Titus",
+        "Philemon","Hebrews","James","1 Peter","2 Peter",
+        "1 John","2 John","3 John","Jude","Revelation"
     };
 
     private final String[] romanianBooks = {
         "Geneza","Exodul","Leviticul","Numeri","Deuteronomul",
         "Iosua","Judecători","Rut","1 Samuel","2 Samuel",
-        "1 Împărați","2 Împărați","1 Cronici","2 Cronici","Ezra",
-        "Neemia","Estera","Iov","Psalmii","Proverbele",
+        "1 Împărați","2 Împărați","1 Cronici","2 Cronici",
+        "Ezra","Neemia","Estera","Iov","Psalmi","Proverbe",
         "Eclesiastul","Cântarea Cântărilor","Isaia","Ieremia",
-        "Plângerile lui Ieremia","Ezechiel","Daniel","Osea","Ioel",
-        "Amos","Obadia","Iona","Mica","Naum",
+        "Plângerile lui Ieremia","Ezechiel","Daniel","Osea",
+        "Ioel","Amos","Obadia","Iona","Mica","Naum",
         "Habacuc","Țefania","Hagai","Zaharia","Maleahi",
         "Matei","Marcu","Luca","Ioan","Faptele Apostolilor",
         "Romani","1 Corinteni","2 Corinteni","Galateni",
-        "Efeseni","Filipeni","Coloseni",
-        "1 Tesaloniceni","2 Tesaloniceni","1 Timotei","2 Timotei",
-        "Tit","Filimon","Evrei","Iacov","1 Petru",
-        "2 Petru","1 Ioan","2 Ioan","3 Ioan","Iuda","Apocalipsa"
+        "Efeseni","Filipeni","Coloseni","1 Tesaloniceni",
+        "2 Tesaloniceni","1 Timotei","2 Timotei","Tit",
+        "Filimon","Evrei","Iacov","1 Petru","2 Petru",
+        "1 Ioan","2 Ioan","3 Ioan","Iuda","Apocalipsa"
     };
 
-    private final int brown = Color.rgb(80,55,35);
-    private final int background = Color.rgb(245,242,235);
-
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        loadBible();
+        prefs = getSharedPreferences("BibleStudyPro", MODE_PRIVATE);
 
-        if (bible == null) {
-            showError();
-        } else {
-            showBible();
-        }
+        getWindow().setStatusBarColor(Color.rgb(25,39,58));
+        getWindow().setNavigationBarColor(Color.BLACK);
+
+        loadBible();
+        createLayout();
+        showMenu();
     }
 
     private void loadBible() {
         try {
-            bookKeys.clear();
-            displayNames.clear();
-
             InputStream input =
                 getAssets().open("RON_WP_bible.json");
 
@@ -111,60 +111,39 @@ public class MainActivity extends Activity {
 
             bible = new JSONObject(json);
 
-            Iterator<String> iterator = bible.keys();
+            for (int i = 0; i < englishBooks.length; i++) {
+                String key = findBookKey(englishBooks[i]);
 
-            while (iterator.hasNext()) {
-                String key = iterator.next();
-
-                if (bible.optJSONObject(key) != null) {
+                if (key != null) {
                     bookKeys.add(key);
+                    bookNames.add(romanianBooks[i]);
                 }
-            }
-
-            if (bookKeys.isEmpty()) {
-                throw new Exception("Nu există cărți în fișier.");
-            }
-
-            ArrayList<String> ordered = new ArrayList<>();
-
-            for (String expected : englishBooks) {
-                String found = findBookKey(expected);
-
-                if (found != null) {
-                    ordered.add(found);
-                }
-            }
-
-            for (String key : bookKeys) {
-                if (!ordered.contains(key)) {
-                    ordered.add(key);
-                }
-            }
-
-            bookKeys.clear();
-            bookKeys.addAll(ordered);
-
-            for (String key : bookKeys) {
-                displayNames.add(getRomanianName(key));
             }
 
         } catch (Exception e) {
+            loadError = e.toString();
             bible = null;
         }
     }
 
     private String normalize(String value) {
-        return value.replace(" ", "")
-            .replace("_", "")
-            .replace("-", "")
-            .toLowerCase();
+        return value.toLowerCase()
+            .replace(" ","")
+            .replace("_","")
+            .replace("-","");
     }
 
-    private String findBookKey(String expected) {
-        String target = normalize(expected);
+    private String findBookKey(String name) {
+        if (bible == null) return null;
 
-        for (String key : bookKeys) {
-            if (normalize(key).equals(target)) {
+        if (bible.has(name)) return name;
+
+        Iterator<String> keys = bible.keys();
+
+        while (keys.hasNext()) {
+            String key = keys.next();
+
+            if (normalize(key).equals(normalize(name))) {
                 return key;
             }
         }
@@ -172,57 +151,122 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    private String getRomanianName(String key) {
-        for (int i = 0; i < englishBooks.length; i++) {
-            if (normalize(englishBooks[i])
-                .equals(normalize(key))) {
-                return romanianBooks[i];
-            }
-        }
-
-        return key;
-    }
-
-    private void setup(String title) {
+    private void createLayout() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(16,16,16,12);
-        root.setBackgroundColor(background);
+        root.setBackgroundColor(Color.rgb(245,246,248));
 
-        TextView heading = new TextView(this);
-        heading.setText(title);
-        heading.setTextSize(25);
-        heading.setTextColor(brown);
-        heading.setGravity(Gravity.CENTER);
-        heading.setPadding(8,12,8,18);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(14,14,14,14);
 
-        root.addView(heading);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+
+        root.addView(scroll,
+            new LinearLayout.LayoutParams(-1,0,1));
+
         setContentView(root);
     }
 
-    private void showError() {
-        setup("BIBLE STUDY PRO");
+    private void clearScreen(String heading) {
+        content.removeAllViews();
 
-        TextView error = new TextView(this);
+        TextView header = new TextView(this);
+        header.setText(heading);
+        header.setTextSize(21);
+        header.setTypeface(null,Typeface.BOLD);
+        header.setTextColor(Color.WHITE);
+        header.setGravity(Gravity.CENTER);
+        header.setPadding(12,18,12,18);
+        header.setBackgroundColor(Color.rgb(25,39,58));
 
-        error.setText(
-            "Nu am putut deschide Biblia.\n\n" +
-            "Verifică fișierul RON_WP_bible.json " +
-            "din app/src/main/assets/"
+        content.addView(header,
+            new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private TextView textView(String text, int size) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(size);
+        t.setTextColor(Color.rgb(35,40,48));
+        t.setPadding(8,8,8,8);
+        t.setGravity(Gravity.TOP);
+        return t;
+    }
+
+    private Button button(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(16);
+        return b;
+    }
+
+    private void addButton(String text, Runnable action) {
+        Button b = button(text);
+
+        b.setOnClickListener(v -> action.run());
+
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(-1,-2);
+
+        p.setMargins(0,5,0,5);
+        content.addView(b,p);
+    }
+
+    private void addBackButton() {
+        Button back = button("← Înapoi la meniu");
+        back.setOnClickListener(v -> showMenu());
+
+        content.addView(back,
+            new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void showMenu() {
+        clearScreen("BIBLE STUDY PRO");
+
+        addButton("📖 Biblia", this::showBible);
+        addButton("🔎 Căutare în Biblie", this::showSearch);
+        addButton("📝 Note personale", this::showNotes);
+        addButton("🔖 Marcaje", this::showBookmarks);
+        addButton("📚 Dicționar", () -> comingSoon("Dicționar"));
+        addButton("📖 Concordanță", () -> comingSoon("Concordanță"));
+        addButton("✍ Comentarii", () -> comingSoon("Comentarii"));
+        addButton("⚙ Setări", () -> comingSoon("Setări"));
+
+        TextView info = textView(
+            "Studiu biblic în limba română",
+            15
         );
 
-        error.setTextSize(17);
-        error.setTextColor(Color.RED);
-        root.addView(error);
+        info.setGravity(Gravity.CENTER);
+        content.addView(info);
+    }
+
+    private void comingSoon(String name) {
+        new AlertDialog.Builder(this)
+            .setTitle(name)
+            .setMessage("Acest modul va fi dezvoltat într-o versiune viitoare.")
+            .setPositiveButton("OK",null)
+            .show();
     }
 
     private void showBible() {
-        setup("BIBLE STUDY PRO");
+        if (bible == null || bookKeys.isEmpty()) {
+            clearScreen("Biblia");
+            content.addView(textView(
+                "Eroare la încărcarea Bibliei:\n" + loadError,
+                15
+            ));
+            addBackButton();
+            return;
+        }
 
-        TextView label = new TextView(this);
-        label.setText("Alege cartea biblică:");
-        label.setTextSize(17);
-        root.addView(label);
+        clearScreen("BIBLIA");
+
+        content.addView(textView("Alege cartea:",16));
 
         bookSpinner = new Spinner(this);
 
@@ -230,7 +274,7 @@ public class MainActivity extends Activity {
             new ArrayAdapter<>(
                 this,
                 android.R.layout.simple_spinner_item,
-                displayNames
+                bookNames
             );
 
         bookAdapter.setDropDownViewResource(
@@ -238,122 +282,88 @@ public class MainActivity extends Activity {
         );
 
         bookSpinner.setAdapter(bookAdapter);
-        root.addView(bookSpinner);
+        content.addView(bookSpinner);
 
-        TextView chapterLabel = new TextView(this);
-        chapterLabel.setText("Alege capitolul:");
-        chapterLabel.setTextSize(17);
-        root.addView(chapterLabel);
+        content.addView(textView("Alege capitolul:",16));
 
         chapterSpinner = new Spinner(this);
-        root.addView(chapterSpinner);
+        content.addView(chapterSpinner);
 
-        searchBox = new EditText(this);
-        searchBox.setSingleLine(true);
-        searchBox.setHint("Caută în Biblie...");
-        root.addView(searchBox);
-
-        Button searchButton = new Button(this);
-        searchButton.setText("Caută");
-        root.addView(searchButton);
-
-        status = new TextView(this);
-        status.setTextSize(14);
-        status.setTextColor(brown);
-        root.addView(status);
-
-        ScrollView scroll = new ScrollView(this);
-
-        versesLayout = new LinearLayout(this);
-        versesLayout.setOrientation(LinearLayout.VERTICAL);
-
-        scroll.addView(versesLayout);
-
-        root.addView(
-            scroll,
-            new LinearLayout.LayoutParams(
-                -1, 0, 1
-            )
-        );
+        versesContainer = new LinearLayout(this);
+        versesContainer.setOrientation(LinearLayout.VERTICAL);
+        content.addView(versesContainer);
 
         bookSpinner.setOnItemSelectedListener(
-            new AdapterView.OnItemSelectedListener() {
+            new android.widget.AdapterView.OnItemSelectedListener() {
                 @Override
                 public void onNothingSelected(
-                    AdapterView<?> parent) {
-                }
+                    android.widget.AdapterView<?> parent) {}
 
                 @Override
                 public void onItemSelected(
-                    AdapterView<?> parent,
+                    android.widget.AdapterView<?> parent,
                     View view,
                     int position,
                     long id) {
-                    loadChapters(position);
+
+                    currentBook = bookKeys.get(position);
+                    loadChapters();
                 }
             }
         );
 
         chapterSpinner.setOnItemSelectedListener(
-            new AdapterView.OnItemSelectedListener() {
+            new android.widget.AdapterView.OnItemSelectedListener() {
                 @Override
                 public void onNothingSelected(
-                    AdapterView<?> parent) {
-                }
+                    android.widget.AdapterView<?> parent) {}
 
                 @Override
                 public void onItemSelected(
-                    AdapterView<?> parent,
+                    android.widget.AdapterView<?> parent,
                     View view,
                     int position,
                     long id) {
-                    displayChapter(position);
+
+                    currentChapter = position + 1;
+                    displayVerses();
                 }
             }
         );
 
-        searchButton.setOnClickListener(v -> searchBible());
-
-        status.setText(
-            "Biblia încărcată: " + bookKeys.size() + " cărți."
-        );
+        addBackButton();
     }
 
-    private void loadChapters(int bookPosition) {
+    private void loadChapters() {
         try {
-            if (bookPosition < 0 ||
-                bookPosition >= bookKeys.size()) {
-                return;
-            }
+            JSONObject book =
+                bible.getJSONObject(currentBook);
 
-            String key = bookKeys.get(bookPosition);
-            JSONObject book = bible.getJSONObject(key);
-
-            chapterKeys.clear();
+            ArrayList<Integer> chapters =
+                new ArrayList<>();
 
             Iterator<String> iterator = book.keys();
 
             while (iterator.hasNext()) {
-                String chapter = iterator.next();
-
-                if (book.optJSONObject(chapter) != null) {
-                    chapterKeys.add(chapter);
-                }
+                chapters.add(
+                    Integer.parseInt(iterator.next())
+                );
             }
 
-            Collections.sort(
-                chapterKeys,
-                (a,b) -> Integer.compare(
-                    Integer.parseInt(a),
-                    Integer.parseInt(b)
-                )
-            );
+            Collections.sort(chapters);
+
+            ArrayList<String> chapterNames =
+                new ArrayList<>();
+
+            for (Integer chapter : chapters) {
+                chapterNames.add(String.valueOf(chapter));
+            }
 
             ArrayAdapter<String> adapter =
                 new ArrayAdapter<>(
                     this,
                     android.R.layout.simple_spinner_item,
-                    chapterKeys
+                    chapterNames
                 );
 
             adapter.setDropDownViewResource(
@@ -363,146 +373,258 @@ public class MainActivity extends Activity {
             chapterSpinner.setAdapter(adapter);
 
         } catch (Exception e) {
-            status.setText(
-                "Eroare capitole: " + e.getMessage()
-            );
+            Toast.makeText(
+                this,
+                "Eroare la încărcarea capitolelor",
+                Toast.LENGTH_SHORT
+            ).show();
         }
     }
 
-    private void displayChapter(int position) {
+    private void displayVerses() {
         try {
-            if (position < 0 ||
-                position >= chapterKeys.size()) {
-                return;
-            }
+            versesContainer.removeAllViews();
 
-            int bookPosition =
-                bookSpinner.getSelectedItemPosition();
+            JSONObject book =
+                bible.getJSONObject(currentBook);
 
-            if (bookPosition < 0 ||
-                bookPosition >= bookKeys.size()) {
-                return;
-            }
+            JSONObject chapter =
+                book.getJSONObject(
+                    String.valueOf(currentChapter)
+                );
 
-            String bookKey = bookKeys.get(bookPosition);
-            String chapterKey = chapterKeys.get(position);
+            int index = bookKeys.indexOf(currentBook);
 
-            JSONObject chapter = bible
-                .getJSONObject(bookKey)
-                .getJSONObject(chapterKey);
+            String name = index >= 0
+                ? bookNames.get(index)
+                : currentBook;
 
-            versesLayout.removeAllViews();
+            TextView heading = textView(
+                name + " - Capitolul " + currentChapter,
+                20
+            );
 
-            ArrayList<String> numbers = new ArrayList<>();
+            heading.setTypeface(null,Typeface.BOLD);
+            versesContainer.addView(heading);
+
+            ArrayList<Integer> numbers =
+                new ArrayList<>();
 
             Iterator<String> iterator = chapter.keys();
 
             while (iterator.hasNext()) {
-                numbers.add(iterator.next());
+                numbers.add(
+                    Integer.parseInt(iterator.next())
+                );
             }
 
-            Collections.sort(
-                numbers,
-                (a,b) -> Integer.compare(
-                    Integer.parseInt(a),
-                    Integer.parseInt(b)
-                )
-            );
+            Collections.sort(numbers);
 
-            for (String number : numbers) {
-                TextView verse = new TextView(this);
-
-                verse.setText(
-                    number + ". " + chapter.optString(number)
+            for (Integer number : numbers) {
+                String verse = chapter.getString(
+                    String.valueOf(number)
                 );
 
-                verse.setTextSize(17);
-                verse.setTextColor(Color.DKGRAY);
-                verse.setPadding(10,10,10,10);
+                LinearLayout row =
+                    new LinearLayout(this);
 
-                versesLayout.addView(verse);
+                row.setOrientation(
+                    LinearLayout.HORIZONTAL
+                );
+
+                row.setGravity(Gravity.TOP);
+                row.setPadding(4,8,4,8);
+
+                TextView verseNumber =
+                    textView(number + ".",15);
+
+                verseNumber.setTypeface(
+                    null,Typeface.BOLD
+                );
+
+                verseNumber.setTextColor(
+                    Color.rgb(35,75,120)
+                );
+
+                row.addView(
+                    verseNumber,
+                    new LinearLayout.LayoutParams(36,-2)
+                );
+
+                TextView verseText =
+                    textView(verse,17);
+
+                verseText.setSingleLine(false);
+                verseText.setLineSpacing(5,1.0f);
+                verseText.setIncludeFontPadding(true);
+
+                row.addView(
+                    verseText,
+                    new LinearLayout.LayoutParams(0,-2,1)
+                );
+
+                versesContainer.addView(row);
+
+                View line = new View(this);
+                line.setBackgroundColor(Color.LTGRAY);
+
+                versesContainer.addView(
+                    line,
+                    new LinearLayout.LayoutParams(-1,1)
+                );
             }
 
-            status.setText(
-                getRomanianName(bookKey) +
-                " " + chapterKey +
-                " • " + numbers.size() + " versete"
-            );
-
         } catch (Exception e) {
-            status.setText(
-                "Eroare afișare: " + e.getMessage()
+            versesContainer.addView(
+                textView("Eroare: " + e,15)
             );
         }
     }
 
-    private void searchBible() {
-        String query = searchBox.getText()
-            .toString()
-            .trim()
-            .toLowerCase();
+    private void showSearch() {
+        clearScreen("CĂUTARE");
 
-        if (TextUtils.isEmpty(query)) {
-            status.setText("Scrie un cuvânt pentru căutare.");
-            return;
-        }
+        EditText input = new EditText(this);
+        input.setHint("Scrie un cuvânt sau o expresie");
+        content.addView(input);
 
-        versesLayout.removeAllViews();
+        Button search = button("Caută");
+        content.addView(search);
 
-        int count = 0;
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results);
 
-        try {
-            for (String bookKey : bookKeys) {
-                JSONObject book = bible.getJSONObject(bookKey);
+        search.setOnClickListener(v -> {
+            String query = input.getText().toString().trim();
 
-                Iterator<String> chapters = book.keys();
+            results.removeAllViews();
 
-                while (chapters.hasNext()) {
-                    String chapterKey = chapters.next();
-
-                    JSONObject chapter =
-                        book.getJSONObject(chapterKey);
-
-                    Iterator<String> verses = chapter.keys();
-
-                    while (verses.hasNext()) {
-                        String verseKey = verses.next();
-
-                        String text =
-                            chapter.optString(verseKey, "");
-
-                        if (text.toLowerCase().contains(query)) {
-                            TextView result = new TextView(this);
-
-                            result.setText(
-                                getRomanianName(bookKey) +
-                                " " + chapterKey +
-                                ":" + verseKey +
-                                "\n" + text
-                            );
-
-                            result.setTextSize(16);
-                            result.setTextColor(Color.DKGRAY);
-                            result.setPadding(10,12,10,12);
-
-                            versesLayout.addView(result);
-
-                            count++;
-
-                            if (count >= 300) break;
-                        }
-                    }
-
-                    if (count >= 300) break;
-                }
-
-                if (count >= 300) break;
+            if (query.length() < 2) {
+                results.addView(textView(
+                    "Scrie cel puțin două caractere.",
+                    15
+                ));
+                return;
             }
 
-            status.setText("Rezultate găsite: " + count);
+            int count = 0;
 
-        } catch (Exception e) {
-            status.setText("Eroare căutare: " + e.getMessage());
-        }
+            try {
+                for (int i = 0; i < bookKeys.size(); i++) {
+                    JSONObject book =
+                        bible.getJSONObject(bookKeys.get(i));
+
+                    Iterator<String> chapters = book.keys();
+
+                    while (chapters.hasNext()) {
+                        String chapterNo = chapters.next();
+
+                        JSONObject chapter =
+                            book.getJSONObject(chapterNo);
+
+                        Iterator<String> verses = chapter.keys();
+
+                        while (verses.hasNext()) {
+                            String verseNo = verses.next();
+
+                            String verse =
+                                chapter.getString(verseNo);
+
+                            if (verse.toLowerCase().contains(
+                                query.toLowerCase()
+                            )) {
+                                TextView result = textView(
+                                    bookNames.get(i) + " " +
+                                    chapterNo + ":" + verseNo +
+                                    "\n" + verse,
+                                    16
+                                );
+
+                                result.setLineSpacing(4,1.0f);
+                                results.addView(result);
+
+                                count++;
+
+                                if (count >= 100) break;
+                            }
+                        }
+
+                        if (count >= 100) break;
+                    }
+
+                    if (count >= 100) break;
+                }
+
+                if (count == 0) {
+                    results.addView(textView(
+                        "Nu am găsit rezultate.",
+                        16
+                    ));
+                } else {
+                    results.addView(textView(
+                        "Rezultate: " + count,
+                        15
+                    ));
+                }
+
+            } catch (Exception e) {
+                results.addView(textView(
+                    "Eroare la căutare: " + e,
+                    14
+                ));
+            }
+        });
+
+        addBackButton();
+    }
+
+    private void showNotes() {
+        clearScreen("NOTE PERSONALE");
+
+        EditText notes = new EditText(this);
+        notes.setHint("Scrie notele tale aici...");
+        notes.setGravity(Gravity.TOP);
+        notes.setMinLines(10);
+
+        notes.setText(
+            prefs.getString("notes","")
+        );
+
+        content.addView(
+            notes,
+            new LinearLayout.LayoutParams(-1,-2)
+        );
+
+        Button save = button("Salvează notele");
+        content.addView(save);
+
+        save.setOnClickListener(v -> {
+            prefs.edit()
+                .putString(
+                    "notes",
+                    notes.getText().toString()
+                )
+                .apply();
+
+            Toast.makeText(
+                this,
+                "Note salvate!",
+                Toast.LENGTH_SHORT
+            ).show();
+        });
+
+        addBackButton();
+    }
+
+    private void showBookmarks() {
+        clearScreen("MARCAJE");
+
+        content.addView(textView(
+            "Funcția de marcaje pe versete va fi integrată într-o versiune următoare.",
+            16
+        ));
+
+        addBackButton();
     }
 }
