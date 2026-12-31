@@ -1,3 +1,4 @@
+
 package com.biblestudypro;
 
 import android.app.Activity;
@@ -14,7 +15,6 @@ import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.Comparator;
@@ -32,8 +32,7 @@ public class MainActivity extends Activity {
 
     private final ArrayList<String> bookKeys = new ArrayList<>();
     private final ArrayList<String> chapterKeys = new ArrayList<>();
-
-    private String loadError = "";
+    private final ArrayList<String> displayNames = new ArrayList<>();
 
     private final String[] englishBooks = {
         "Genesis","Exodus","Leviticus","Numbers","Deuteronomy",
@@ -69,8 +68,6 @@ public class MainActivity extends Activity {
         "2 Petru","1 Ioan","2 Ioan","3 Ioan","Iuda","Apocalipsa"
     };
 
-    private final ArrayList<String> displayNames = new ArrayList<>();
-
     private final int brown = Color.rgb(80,55,35);
     private final int background = Color.rgb(245,242,235);
 
@@ -90,9 +87,10 @@ public class MainActivity extends Activity {
     private void loadBible() {
         try {
             bookKeys.clear();
+            displayNames.clear();
 
             InputStream input =
-                getAssets().open("Ron_wp_bible.json");
+                getAssets().open("RON_WP_bible.json");
 
             ByteArrayOutputStream output =
                 new ByteArrayOutputStream();
@@ -124,12 +122,10 @@ public class MainActivity extends Activity {
             }
 
             if (bookKeys.isEmpty()) {
-                throw new Exception(
-                    "Fișierul JSON nu conține cărți biblice."
-                );
+                throw new Exception("Nu există cărți în fișier.");
             }
 
-            final ArrayList<String> ordered = new ArrayList<>();
+            ArrayList<String> ordered = new ArrayList<>();
 
             for (String expected : englishBooks) {
                 String found = findBookKey(expected);
@@ -148,17 +144,12 @@ public class MainActivity extends Activity {
             bookKeys.clear();
             bookKeys.addAll(ordered);
 
-            displayNames.clear();
-
             for (String key : bookKeys) {
                 displayNames.add(getRomanianName(key));
             }
 
         } catch (Exception e) {
             bible = null;
-
-            loadError = e.getClass().getSimpleName()
-                + ": " + String.valueOf(e.getMessage());
         }
     }
 
@@ -195,7 +186,7 @@ public class MainActivity extends Activity {
     private void setup(String title) {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(16, 16, 16, 12);
+        root.setPadding(16,16,16,12);
         root.setBackgroundColor(background);
 
         TextView heading = new TextView(this);
@@ -203,10 +194,9 @@ public class MainActivity extends Activity {
         heading.setTextSize(25);
         heading.setTextColor(brown);
         heading.setGravity(Gravity.CENTER);
-        heading.setPadding(8, 12, 8, 18);
+        heading.setPadding(8,12,8,18);
 
         root.addView(heading);
-
         setContentView(root);
     }
 
@@ -217,15 +207,12 @@ public class MainActivity extends Activity {
 
         error.setText(
             "Nu am putut deschide Biblia.\n\n" +
-            "Detalii tehnice:\n" + loadError +
-            "\n\nVerifică fișierul:\n" +
-            "app/src/main/assets/Ron_wp_bible.json"
+            "Verifică fișierul RON_WP_bible.json " +
+            "din app/src/main/assets/"
         );
 
-        error.setTextSize(16);
+        error.setTextSize(17);
         error.setTextColor(Color.RED);
-        error.setPadding(12, 12, 12, 12);
-
         root.addView(error);
     }
 
@@ -263,17 +250,16 @@ public class MainActivity extends Activity {
 
         searchBox = new EditText(this);
         searchBox.setSingleLine(true);
-        searchBox.setHint("Caută cuvânt sau expresie...");
+        searchBox.setHint("Caută în Biblie...");
         root.addView(searchBox);
 
         Button searchButton = new Button(this);
-        searchButton.setText("Caută în Biblie");
+        searchButton.setText("Caută");
         root.addView(searchButton);
 
         status = new TextView(this);
         status.setTextSize(14);
         status.setTextColor(brown);
-        status.setPadding(4, 8, 4, 8);
         root.addView(status);
 
         ScrollView scroll = new ScrollView(this);
@@ -286,15 +272,12 @@ public class MainActivity extends Activity {
         root.addView(
             scroll,
             new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1
+                -1, 0, 1
             )
         );
 
         bookSpinner.setOnItemSelectedListener(
             new AdapterView.OnItemSelectedListener() {
-
                 @Override
                 public void onNothingSelected(
                     AdapterView<?> parent) {
@@ -306,7 +289,6 @@ public class MainActivity extends Activity {
                     View view,
                     int position,
                     long id) {
-
                     loadChapters(position);
                 }
             }
@@ -314,7 +296,6 @@ public class MainActivity extends Activity {
 
         chapterSpinner.setOnItemSelectedListener(
             new AdapterView.OnItemSelectedListener() {
-
                 @Override
                 public void onNothingSelected(
                     AdapterView<?> parent) {
@@ -326,19 +307,15 @@ public class MainActivity extends Activity {
                     View view,
                     int position,
                     long id) {
-
                     displayChapter(position);
                 }
             }
         );
 
-        searchButton.setOnClickListener(
-            v -> searchBible()
-        );
+        searchButton.setOnClickListener(v -> searchBible());
 
         status.setText(
-            "Biblia a fost încărcată. " +
-            bookKeys.size() + " cărți disponibile."
+            "Biblia încărcată: " + bookKeys.size() + " cărți."
         );
     }
 
@@ -350,7 +327,6 @@ public class MainActivity extends Activity {
             }
 
             String key = bookKeys.get(bookPosition);
-
             JSONObject book = bible.getJSONObject(key);
 
             chapterKeys.clear();
@@ -367,15 +343,11 @@ public class MainActivity extends Activity {
 
             Collections.sort(
                 chapterKeys,
-                Comparator.comparingInt(
-                    Integer::parseInt
+                (a,b) -> Integer.compare(
+                    Integer.parseInt(a),
+                    Integer.parseInt(b)
                 )
             );
-
-            if (chapterKeys.isEmpty()) {
-                status.setText("Cartea nu conține capitole.");
-                return;
-            }
 
             ArrayAdapter<String> adapter =
                 new ArrayAdapter<>(
@@ -392,8 +364,7 @@ public class MainActivity extends Activity {
 
         } catch (Exception e) {
             status.setText(
-                "Eroare la citirea capitolelor: " +
-                e.getMessage()
+                "Eroare capitole: " + e.getMessage()
             );
         }
     }
@@ -427,16 +398,15 @@ public class MainActivity extends Activity {
             Iterator<String> iterator = chapter.keys();
 
             while (iterator.hasNext()) {
-                String number = iterator.next();
-
-                if (chapter.has(number)) {
-                    numbers.add(number);
-                }
+                numbers.add(iterator.next());
             }
 
             Collections.sort(
                 numbers,
-                Comparator.comparingInt(Integer::parseInt)
+                (a,b) -> Integer.compare(
+                    Integer.parseInt(a),
+                    Integer.parseInt(b)
+                )
             );
 
             for (String number : numbers) {
@@ -448,7 +418,7 @@ public class MainActivity extends Activity {
 
                 verse.setTextSize(17);
                 verse.setTextColor(Color.DKGRAY);
-                verse.setPadding(10, 10, 10, 10);
+                verse.setPadding(10,10,10,10);
 
                 versesLayout.addView(verse);
             }
@@ -461,8 +431,7 @@ public class MainActivity extends Activity {
 
         } catch (Exception e) {
             status.setText(
-                "Eroare la afișarea capitolului: " +
-                e.getMessage()
+                "Eroare afișare: " + e.getMessage()
             );
         }
     }
@@ -514,37 +483,26 @@ public class MainActivity extends Activity {
 
                             result.setTextSize(16);
                             result.setTextColor(Color.DKGRAY);
-                            result.setPadding(10, 12, 10, 12);
+                            result.setPadding(10,12,10,12);
 
                             versesLayout.addView(result);
 
                             count++;
 
-                            if (count >= 300) {
-                                break;
-                            }
+                            if (count >= 300) break;
                         }
                     }
 
-                    if (count >= 300) {
-                        break;
-                    }
+                    if (count >= 300) break;
                 }
 
-                if (count >= 300) {
-                    break;
-                }
+                if (count >= 300) break;
             }
 
-            status.setText(
-                "Rezultate găsite: " + count +
-                (count == 300 ? " (primele 300)" : "")
-            );
+            status.setText("Rezultate găsite: " + count);
 
         } catch (Exception e) {
-            status.setText(
-                "Eroare la căutare: " + e.getMessage()
-            );
+            status.setText("Eroare căutare: " + e.getMessage());
         }
     }
 }
