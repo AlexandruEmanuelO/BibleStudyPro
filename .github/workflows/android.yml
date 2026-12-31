@@ -25,25 +25,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Check Bible source file
+      - name: Check Bible file
         run: |
-          ls -lh app/src/main/assets/Ron_wp_bible.json
-          test -s app/src/main/assets/Ron_wp_bible.json
+          echo "Checking Bible JSON..."
+          ls -lh app/src/main/assets/
+          test -s app/src/main/assets/RON_WP_bible.json
 
       - name: Build APK
         run: gradle assembleDebug
 
-      - name: Verify Bible inside APK
+      - name: Verify APK contents
         run: |
           APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           test -n "$APK"
-          echo "APK: $APK"
-          unzip -l "$APK" | grep "assets/Ron_wp_bible.json"
-          ls -lh "$APK"
+          unzip -l "$APK" | grep -i "RON_WP_bible.json"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BibleStudyPro-APK
           path: app/build/outputs/apk/debug/*.apk
-nu
