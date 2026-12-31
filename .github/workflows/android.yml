@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,11 +25,25 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check Bible source file
+        run: |
+          ls -lh app/src/main/assets/Ron_wp_bible.json
+          test -s app/src/main/assets/Ron_wp_bible.json
+
       - name: Build APK
         run: gradle assembleDebug
+
+      - name: Verify Bible inside APK
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          test -n "$APK"
+          echo "APK: $APK"
+          unzip -l "$APK" | grep "assets/Ron_wp_bible.json"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BibleStudyPro-APK
           path: app/build/outputs/apk/debug/*.apk
+nu
