@@ -36,6 +36,11 @@ public class MainActivity extends Activity {
     private String currentBook = "";
     private int currentChapter = 1;
 
+    private int fontSize = 17;
+    private int verseSpacing = 8;
+    private String appTheme = "light";
+    private String fontStyle = "normal";
+
     private Spinner bookSpinner;
     private Spinner chapterSpinner;
 
@@ -77,13 +82,21 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        prefs = getSharedPreferences("BibleStudyPro", MODE_PRIVATE);
+        prefs = getSharedPreferences(
+            "BibleStudyPro", MODE_PRIVATE
+        );
+
+        fontSize = prefs.getInt("fontSize", 17);
+        verseSpacing = prefs.getInt("verseSpacing", 8);
+        appTheme = prefs.getString("appTheme", "light");
+        fontStyle = prefs.getString("fontStyle", "normal");
 
         getWindow().setStatusBarColor(Color.rgb(25,39,58));
         getWindow().setNavigationBarColor(Color.BLACK);
 
         loadBible();
         createLayout();
+        applyTheme();
         showMenu();
     }
 
@@ -135,7 +148,6 @@ public class MainActivity extends Activity {
 
     private String findBookKey(String name) {
         if (bible == null) return null;
-
         if (bible.has(name)) return name;
 
         Iterator<String> keys = bible.keys();
@@ -151,14 +163,39 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    private int backgroundColor() {
+        if (appTheme.equals("dark")) {
+            return Color.rgb(28,30,34);
+        }
+
+        if (appTheme.equals("sepia")) {
+            return Color.rgb(244,232,210);
+        }
+
+        return Color.rgb(245,246,248);
+    }
+
+    private int foregroundColor() {
+        if (appTheme.equals("dark")) {
+            return Color.WHITE;
+        }
+
+        if (appTheme.equals("sepia")) {
+            return Color.rgb(75,55,35);
+        }
+
+        return Color.rgb(35,40,48);
+    }
+
     private void createLayout() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(245,246,248));
+        root.setBackgroundColor(backgroundColor());
 
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(14,14,14,14);
+        content.setBackgroundColor(backgroundColor());
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -184,15 +221,18 @@ public class MainActivity extends Activity {
 
         content.addView(header,
             new LinearLayout.LayoutParams(-1,-2));
+
+        content.setBackgroundColor(backgroundColor());
     }
 
     private TextView textView(String text, int size) {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(size);
-        t.setTextColor(Color.rgb(35,40,48));
+        t.setTextColor(foregroundColor());
         t.setPadding(8,8,8,8);
         t.setGravity(Gravity.TOP);
+        t.setIncludeFontPadding(true);
         return t;
     }
 
@@ -206,7 +246,6 @@ public class MainActivity extends Activity {
 
     private void addButton(String text, Runnable action) {
         Button b = button(text);
-
         b.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams p =
@@ -234,11 +273,10 @@ public class MainActivity extends Activity {
         addButton("📚 Dicționar", () -> comingSoon("Dicționar"));
         addButton("📖 Concordanță", () -> comingSoon("Concordanță"));
         addButton("✍ Comentarii", () -> comingSoon("Comentarii"));
-        addButton("⚙ Setări", () -> comingSoon("Setări"));
+        addButton("⚙ Setări", this::showSettings);
 
         TextView info = textView(
-            "Studiu biblic în limba română",
-            15
+            "Studiu biblic în limba română",15
         );
 
         info.setGravity(Gravity.CENTER);
@@ -248,18 +286,24 @@ public class MainActivity extends Activity {
     private void comingSoon(String name) {
         new AlertDialog.Builder(this)
             .setTitle(name)
-            .setMessage("Acest modul va fi dezvoltat într-o versiune viitoare.")
+            .setMessage(
+                "Acest modul va fi dezvoltat într-o versiune viitoare."
+            )
             .setPositiveButton("OK",null)
             .show();
     }
 
+    // BIBLIA
+
     private void showBible() {
         if (bible == null || bookKeys.isEmpty()) {
             clearScreen("Biblia");
+
             content.addView(textView(
                 "Eroare la încărcarea Bibliei:\n" + loadError,
                 15
             ));
+
             addBackButton();
             return;
         }
@@ -290,7 +334,10 @@ public class MainActivity extends Activity {
         content.addView(chapterSpinner);
 
         versesContainer = new LinearLayout(this);
-        versesContainer.setOrientation(LinearLayout.VERTICAL);
+        versesContainer.setOrientation(
+            LinearLayout.VERTICAL
+        );
+
         content.addView(versesContainer);
 
         bookSpinner.setOnItemSelectedListener(
@@ -433,7 +480,9 @@ public class MainActivity extends Activity {
                 );
 
                 row.setGravity(Gravity.TOP);
-                row.setPadding(4,8,4,8);
+                row.setPadding(
+                    4,verseSpacing,4,verseSpacing
+                );
 
                 TextView verseNumber =
                     textView(number + ".",15);
@@ -452,11 +501,18 @@ public class MainActivity extends Activity {
                 );
 
                 TextView verseText =
-                    textView(verse,17);
+                    textView(verse,fontSize);
 
                 verseText.setSingleLine(false);
                 verseText.setLineSpacing(5,1.0f);
-                verseText.setIncludeFontPadding(true);
+
+                if (fontStyle.equals("serif")) {
+                    verseText.setTypeface(Typeface.SERIF);
+                } else if (fontStyle.equals("mono")) {
+                    verseText.setTypeface(Typeface.MONOSPACE);
+                } else {
+                    verseText.setTypeface(Typeface.DEFAULT);
+                }
 
                 row.addView(
                     verseText,
@@ -466,7 +522,11 @@ public class MainActivity extends Activity {
                 versesContainer.addView(row);
 
                 View line = new View(this);
-                line.setBackgroundColor(Color.LTGRAY);
+                line.setBackgroundColor(
+                    appTheme.equals("dark")
+                        ? Color.DKGRAY
+                        : Color.LTGRAY
+                );
 
                 versesContainer.addView(
                     line,
@@ -480,6 +540,8 @@ public class MainActivity extends Activity {
             );
         }
     }
+
+    // CAUTARE
 
     private void showSearch() {
         clearScreen("CĂUTARE");
@@ -496,14 +558,14 @@ public class MainActivity extends Activity {
         content.addView(results);
 
         search.setOnClickListener(v -> {
-            String query = input.getText().toString().trim();
+            String query =
+                input.getText().toString().trim();
 
             results.removeAllViews();
 
             if (query.length() < 2) {
                 results.addView(textView(
-                    "Scrie cel puțin două caractere.",
-                    15
+                    "Scrie cel puțin două caractere.",15
                 ));
                 return;
             }
@@ -558,26 +620,25 @@ public class MainActivity extends Activity {
 
                 if (count == 0) {
                     results.addView(textView(
-                        "Nu am găsit rezultate.",
-                        16
+                        "Nu am găsit rezultate.",16
                     ));
                 } else {
                     results.addView(textView(
-                        "Rezultate: " + count,
-                        15
+                        "Rezultate: " + count,15
                     ));
                 }
 
             } catch (Exception e) {
                 results.addView(textView(
-                    "Eroare la căutare: " + e,
-                    14
+                    "Eroare la căutare: " + e,14
                 ));
             }
         });
 
         addBackButton();
     }
+
+    // NOTE
 
     private void showNotes() {
         clearScreen("NOTE PERSONALE");
@@ -617,14 +678,262 @@ public class MainActivity extends Activity {
         addBackButton();
     }
 
+    // MARCAJE
+
     private void showBookmarks() {
         clearScreen("MARCAJE");
 
         content.addView(textView(
-            "Funcția de marcaje pe versete va fi integrată într-o versiune următoare.",
+            "Marcajele pe versete vor fi dezvoltate într-o versiune viitoare.",
             16
         ));
 
         addBackButton();
+    }
+
+    // SETARI
+
+    private void showSettings() {
+        clearScreen("SETĂRI");
+
+        content.addView(textView(
+            "Personalizează aplicația",
+            18
+        ));
+
+        // TEMA
+
+        content.addView(textView(
+            "Aspectul aplicației",
+            17
+        ));
+
+        RadioGroup themes = new RadioGroup(this);
+        themes.setOrientation(RadioGroup.VERTICAL);
+
+        String[] names = {
+            "Luminos","Întunecat","Sepia"
+        };
+
+        String[] values = {
+            "light","dark","sepia"
+        };
+
+        for (int i = 0; i < names.length; i++) {
+            RadioButton radio = new RadioButton(this);
+            radio.setText(names[i]);
+            radio.setTag(values[i]);
+            radio.setTextColor(foregroundColor());
+
+            themes.addView(radio);
+
+            if (appTheme.equals(values[i])) {
+                radio.setChecked(true);
+            }
+        }
+
+        content.addView(themes);
+
+        themes.setOnCheckedChangeListener(
+            (group, checkedId) -> {
+                RadioButton selected =
+                    group.findViewById(checkedId);
+
+                if (selected != null) {
+                    appTheme =
+                        selected.getTag().toString();
+
+                    prefs.edit()
+                        .putString("appTheme",appTheme)
+                        .apply();
+
+                    applyTheme();
+                    showSettings();
+                }
+            }
+        );
+
+        // MARIME TEXT
+
+        content.addView(textView(
+            "Mărimea textului Bibliei",
+            17
+        ));
+
+        TextView sizeValue = textView(
+            fontSize + " px",16
+        );
+
+        content.addView(sizeValue);
+
+        SeekBar sizeBar = new SeekBar(this);
+        sizeBar.setMax(12);
+        sizeBar.setProgress(fontSize - 14);
+        content.addView(sizeBar);
+
+        sizeBar.setOnSeekBarChangeListener(
+            new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(
+                    SeekBar bar,
+                    int progress,
+                    boolean fromUser) {
+
+                    fontSize = 14 + progress;
+                    sizeValue.setText(fontSize + " px");
+
+                    prefs.edit()
+                        .putInt("fontSize",fontSize)
+                        .apply();
+                }
+
+                public void onStartTrackingTouch(SeekBar bar) {}
+                public void onStopTrackingTouch(SeekBar bar) {}
+            }
+        );
+
+        // SPATIERE
+
+        content.addView(textView(
+            "Spațierea dintre versete",
+            17
+        ));
+
+        TextView spacingValue = textView(
+            verseSpacing + " unități",16
+        );
+
+        content.addView(spacingValue);
+
+        SeekBar spacingBar = new SeekBar(this);
+        spacingBar.setMax(20);
+        spacingBar.setProgress(verseSpacing);
+        content.addView(spacingBar);
+
+        spacingBar.setOnSeekBarChangeListener(
+            new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(
+                    SeekBar bar,
+                    int progress,
+                    boolean fromUser) {
+
+                    verseSpacing = progress;
+                    spacingValue.setText(
+                        verseSpacing + " unități"
+                    );
+
+                    prefs.edit()
+                        .putInt("verseSpacing",verseSpacing)
+                        .apply();
+                }
+
+                public void onStartTrackingTouch(SeekBar bar) {}
+                public void onStopTrackingTouch(SeekBar bar) {}
+            }
+        );
+
+        // FONT
+
+        content.addView(textView(
+            "Stilul fontului",
+            17
+        ));
+
+        String[] fontNames = {
+            "Normal","Serif","Monospațiat"
+        };
+
+        String[] fontValues = {
+            "normal","serif","mono"
+        };
+
+        Spinner fontSpinner = new Spinner(this);
+
+        ArrayAdapter<String> fontAdapter =
+            new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                fontNames
+            );
+
+        fontAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+
+        fontSpinner.setAdapter(fontAdapter);
+
+        int selectedFont = 0;
+
+        for (int i = 0; i < fontValues.length; i++) {
+            if (fontStyle.equals(fontValues[i])) {
+                selectedFont = i;
+            }
+        }
+
+        fontSpinner.setSelection(selectedFont);
+        content.addView(fontSpinner);
+
+        fontSpinner.setOnItemSelectedListener(
+            new android.widget.AdapterView.OnItemSelectedListener() {
+                public void onNothingSelected(
+                    android.widget.AdapterView<?> parent) {}
+
+                public void onItemSelected(
+                    android.widget.AdapterView<?> parent,
+                    View view,
+                    int position,
+                    long id) {
+
+                    fontStyle = fontValues[position];
+
+                    prefs.edit()
+                        .putString("fontStyle",fontStyle)
+                        .apply();
+                }
+            }
+        );
+
+        // RESETARE
+
+        Button reset = button(
+            "Resetează toate setările"
+        );
+
+        content.addView(reset);
+
+        reset.setOnClickListener(v -> {
+            fontSize = 17;
+            verseSpacing = 8;
+            appTheme = "light";
+            fontStyle = "normal";
+
+            prefs.edit()
+                .putInt("fontSize",17)
+                .putInt("verseSpacing",8)
+                .putString("appTheme","light")
+                .putString("fontStyle","normal")
+                .apply();
+
+            applyTheme();
+            showSettings();
+        });
+
+        addBackButton();
+    }
+
+    // APLICARE TEMA
+
+    private void applyTheme() {
+        if (root == null || content == null) return;
+
+        root.setBackgroundColor(backgroundColor());
+        content.setBackgroundColor(backgroundColor());
+
+        getWindow().setStatusBarColor(
+            appTheme.equals("dark")
+                ? Color.BLACK
+                : Color.rgb(25,39,58)
+        );
+
+        getWindow().setNavigationBarColor(Color.BLACK);
     }
 }
