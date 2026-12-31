@@ -80,9 +80,6 @@ public class MainActivity extends Activity {
         "1 Ioan","2 Ioan","3 Ioan","Iuda","Apocalipsa"
     };
 
-    // DICTIONAR BIBLIC ROMANESC
-    // Numerele Strong sunt indicate orientativ pentru termenii grecești.
-
     private final String[][] dictionaryEntries = {
         {"Har", "Favoarea nemeritata oferita de Dumnezeu omului.", "Efeseni 2:8-9; Romani 3:24", "G5485"},
         {"Credinta", "Increderea in Dumnezeu si in Cuvantul Sau, exprimata prin ascultare.", "Evrei 11:1; Romani 10:17", "G4102"},
@@ -146,8 +143,6 @@ public class MainActivity extends Activity {
         showMenu();
     }
 
-    // INCARCAREA BIBLIEI
-
     private void loadBible() {
         try {
             InputStream input = getAssets().open("RON_WP_bible.json");
@@ -207,8 +202,6 @@ public class MainActivity extends Activity {
 
         return null;
     }
-
-    // ASPECT
 
     private int backgroundColor() {
         if (appTheme.equals("dark")) {
@@ -310,8 +303,6 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(-1, -2));
     }
 
-    // MENIU
-
     private void showMenu() {
         clearScreen("BIBLE STUDY PRO");
 
@@ -331,8 +322,6 @@ public class MainActivity extends Activity {
         info.setGravity(Gravity.CENTER);
         content.addView(info);
     }
-
-    // UTILITARE BIBLICE
 
     private ArrayList<Integer> getNumbers(JSONObject object) {
         ArrayList<Integer> numbers = new ArrayList<>();
@@ -367,8 +356,6 @@ public class MainActivity extends Activity {
 
         return getNumbers(bible.getJSONObject(book));
     }
-
-    // BIBLIA
 
     private void showBible() {
         if (bible == null || bookKeys.isEmpty()) {
@@ -472,8 +459,6 @@ public class MainActivity extends Activity {
                 Toast.LENGTH_SHORT).show();
         }
     }
-
-    // AFISARE VERSETE
 
     private void displayVerses(LinearLayout target) {
         try {
@@ -583,8 +568,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // CAUTARE SIMPLA
-
     private void showSearch() {
         clearScreen("CĂUTARE");
 
@@ -666,8 +649,6 @@ public class MainActivity extends Activity {
         addBackButton();
     }
 
-    // NOTE PERSONALE
-
     private void showNotes() {
         clearScreen("NOTE PERSONALE");
 
@@ -694,8 +675,6 @@ public class MainActivity extends Activity {
 
         addBackButton();
     }
-
-    // MARCAJE
 
     private JSONArray getBookmarks() {
         try {
@@ -847,8 +826,6 @@ public class MainActivity extends Activity {
         addBackButton();
     }
 
-    // NORMALIZARE TEXT
-
     private String normalizeSearch(String value) {
         String result = Normalizer.normalize(
             value.toLowerCase(),
@@ -898,7 +875,7 @@ public class MainActivity extends Activity {
         Button strong = button("Deschide Strong în română");
         content.addView(strong);
 
-        strong.setOnClickListener(v ->
+        strong.setOnClickListener(strongView ->
             openStrongDictionary(input.getText().toString().trim())
         );
 
@@ -906,7 +883,7 @@ public class MainActivity extends Activity {
         results.setOrientation(LinearLayout.VERTICAL);
         content.addView(results);
 
-        search.setOnClickListener(v -> {
+        search.setOnClickListener(searchView -> {
             String query = normalizeSearch(
                 input.getText().toString()
             );
@@ -929,7 +906,7 @@ public class MainActivity extends Activity {
                     Button item = button(entry[0] + "  →");
                     results.addView(item);
 
-                    item.setOnClickListener(v ->
+                    item.setOnClickListener(itemView ->
                         showDictionaryEntry(entry)
                     );
 
@@ -946,7 +923,7 @@ public class MainActivity extends Activity {
                 Button online = button("Caută online în Strong");
                 results.addView(online);
 
-                online.setOnClickListener(v ->
+                online.setOnClickListener(onlineView ->
                     openStrongDictionary(input.getText().toString().trim())
                 );
             } else {
@@ -959,14 +936,14 @@ public class MainActivity extends Activity {
         Button all = button("Afișează toți termenii");
         content.addView(all);
 
-        all.setOnClickListener(v -> {
+        all.setOnClickListener(allView -> {
             results.removeAllViews();
 
             for (String[] entry : dictionaryEntries) {
                 Button item = button(entry[0] + "  →");
                 results.addView(item);
 
-                item.setOnClickListener(x ->
+                item.setOnClickListener(itemView ->
                     showDictionaryEntry(entry)
                 );
             }
@@ -1032,8 +1009,6 @@ public class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
         }
     }
-
-    // CONCORDANTA BIBLICA
 
     private void showConcordance() {
         clearScreen("CONCORDANȚĂ BIBLICĂ");
@@ -1179,8 +1154,6 @@ public class MainActivity extends Activity {
 
         addBackButton();
     }
-
-    // COMENTARII BIBLICE
 
     private void showCommentaries() {
         if (bible == null || bookKeys.isEmpty()) {
@@ -1503,8 +1476,6 @@ public class MainActivity extends Activity {
                 return "Pentru acest verset nu este încă disponibil un comentariu explicativ dedicat. Citește versetele dinainte și de după el, observă cine vorbește, cui îi vorbește și care este ideea principală a pasajului. Modulul va putea fi completat treptat cu explicații documentate pentru fiecare capitol și verset.";
         }
     }
-
-    // SETARI
 
     private void showSettings() {
         clearScreen("SETĂRI");
