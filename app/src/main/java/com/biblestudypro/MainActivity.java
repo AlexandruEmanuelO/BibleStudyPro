@@ -1,4 +1,3 @@
-
 package com.biblestudypro;
 
 import android.app.Activity;
@@ -10,6 +9,10 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 
 import org.json.JSONObject;
 import org.json.JSONArray;
@@ -75,6 +78,52 @@ public class MainActivity extends Activity {
         "2 Tesaloniceni","1 Timotei","2 Timotei","Tit",
         "Filimon","Evrei","Iacov","1 Petru","2 Petru",
         "1 Ioan","2 Ioan","3 Ioan","Iuda","Apocalipsa"
+    };
+
+    // DICTIONAR BIBLIC ROMANESC
+    // Numerele Strong sunt indicate orientativ pentru termenii grecești.
+
+    private final String[][] dictionaryEntries = {
+        {"Har", "Favoarea nemeritata oferita de Dumnezeu omului.", "Efeseni 2:8-9; Romani 3:24", "G5485"},
+        {"Credinta", "Increderea in Dumnezeu si in Cuvantul Sau, exprimata prin ascultare.", "Evrei 11:1; Romani 10:17", "G4102"},
+        {"Dragoste", "Iubirea care cauta binele celuilalt si reflecta caracterul lui Dumnezeu.", "1 Corinteni 13:4-7; 1 Ioan 4:8", "G26"},
+        {"Pace", "Impacarea si linistea care vin de la Dumnezeu.", "Ioan 14:27; Filipeni 4:7", "G1515"},
+        {"Mantuire", "Eliberarea omului de pacat prin lucrarea lui Isus Hristos.", "Romani 1:16; Efeseni 2:8", "G4991"},
+        {"Pacat", "Rasvratirea sau abaterea de la voia si caracterul sfant al lui Dumnezeu.", "Romani 3:23; 1 Ioan 3:4", "G266"},
+        {"Pocainta", "Schimbarea mintii si intoarcerea omului de la pacat catre Dumnezeu.", "Faptele 2:38; 2 Corinteni 7:10", "G3341"},
+        {"Evanghelie", "Vestea buna despre Isus Hristos, moartea si invierea Lui.", "Marcu 1:1; 1 Corinteni 15:1-4", "G2098"},
+        {"Biserica", "Adunarea celor chemati de Dumnezeu si uniti prin credinta in Hristos.", "Matei 16:18; Efeseni 5:25", "G1577"},
+        {"Apostol", "Persoana trimisa cu o insarcinare pentru vestirea mesajului lui Hristos.", "Luca 6:13; Efeseni 4:11", "G652"},
+        {"Botez", "Randuiала crestina care simbolizeaza identificarea cu moartea si invierea lui Hristos.", "Romani 6:3-4; Matei 28:19", "G908"},
+        {"Duh", "Termen care poate desemna duhul omului sau Duhul Sfant, in functie de context.", "Ioan 4:24; Ioan 14:26", "G4151"},
+        {"Adevar", "Ceea ce este real, drept si vrednic de incredere inaintea lui Dumnezeu.", "Ioan 14:6; Ioan 17:17", "G225"},
+        {"Iertare", "Indepartarea vinei pacatului prin harul si lucrarea lui Dumnezeu.", "Efeseni 1:7; Coloseni 1:14", "G859"},
+        {"Mila", "Compasiunea si indurarea aratate fata de cel aflat in nevoie.", "Luca 6:36; Efeseni 2:4", "G1656"},
+        {"Neprihanire", "Starea de dreptate inaintea lui Dumnezeu, primita prin credinta in Hristos.", "Romani 3:22; Romani 5:1", "G1343"},
+        {"Slava", "Maretia, onoarea si splendoarea care Ii apartin lui Dumnezeu.", "Ioan 1:14; Romani 11:36", "G1391"},
+        {"Viata", "Existenta si viata adevarata, care isi gasesc izvorul in Dumnezeu.", "Ioan 1:4; Ioan 10:10", "G2222"},
+        {"Cuvant", "Mesajul rostit sau descoperit de Dumnezeu; in Ioan 1, titlu al lui Hristos.", "Ioan 1:1; Evrei 4:12", "G3056"},
+        {"Inviere", "Ridicarea din moarte; in mod central, invierea trupeasca a lui Isus Hristos.", "Ioan 11:25; 1 Corinteni 15:20", "G386"},
+        {"Imparatie", "Domnia si autoritatea lui Dumnezeu.", "Matei 6:33; Marcu 1:15", "G932"},
+        {"Nadejde", "Asteptarea increzatoare a implinirii promisiunilor lui Dumnezeu.", "Romani 5:5; Evrei 6:19", "G1680"},
+        {"Intelepciune", "Capacitatea de a trai potrivit adevarului si voii lui Dumnezeu.", "Iacov 1:5; Proverbe 9:10", "G4678"},
+        {"Legamant", "Angajamentul solemn prin care Dumnezeu isi exprima promisiunile.", "Geneza 15:18; Luca 22:20", "G1242"},
+        {"Sfintire", "Lucrarea prin care credinciosul este pus deoparte pentru Dumnezeu si transformat.", "1 Tesaloniceni 4:3; Evrei 10:10", "G38"},
+        {"Rascumparare", "Eliberarea prin plata unui pret; in crestinism, lucrarea lui Hristos.", "Marcu 10:45; Efeseni 1:7", "G629"},
+        {"Impacare", "Restabilirea relatiei dintre Dumnezeu si om prin Hristos.", "Romani 5:10; 2 Corinteni 5:18", "G2643"},
+        {"Prooroc", "Persoana chemata sa transmita mesajul lui Dumnezeu.", "Deuteronomul 18:18; Faptele 3:22", "G4396"},
+        {"Ucenic", "Persoana care invata de la Isus si Il urmeaza.", "Matei 28:19; Luca 14:27", "G3101"},
+        {"Inchinare", "Cinstirea si adorarea lui Dumnezeu.", "Ioan 4:23-24; Romani 12:1", "G4352"},
+        {"Binecuvantare", "Favoare sau dar primit de la Dumnezeu.", "Efeseni 1:3; Galateni 3:14", "G2129"},
+        {"Adevarata viata", "Viata in comuniune cu Dumnezeu prin Isus Hristos.", "Ioan 17:3; 1 Ioan 5:11", "G2222"},
+        {"Sluga", "Persoana care slujeste; termen folosit si pentru slujirea fata de Dumnezeu.", "Matei 20:26; Romani 1:1", "G1401"},
+        {"Putere", "Capacitate, autoritate sau forta; in anumite contexte, puterea lui Dumnezeu.", "Faptele 1:8; 2 Timotei 1:7", "G1411"},
+        {"Inger", "Mesager; fiinta spirituala trimisa de Dumnezeu.", "Luca 1:26; Evrei 1:14", "G32"},
+        {"Domn", "Titlu de autoritate si stapanire, folosit pentru Dumnezeu si Isus.", "Romani 10:9; Filipeni 2:11", "G2962"},
+        {"Mantuitor", "Cel care elibereaza si aduce mantuirea.", "Luca 2:11; Tit 2:13", "G4990"},
+        {"Adevarata inchinare", "Inchinare adusa lui Dumnezeu in duh si adevar.", "Ioan 4:23-24", "G4352"},
+        {"Dreptate", "Conformitatea cu ceea ce este drept inaintea lui Dumnezeu.", "Matei 5:6; Romani 6:13", "G1343"},
+        {"Rabdarе", "Perseverenta si statornicia in incercari.", "Romani 5:3-4; Iacov 1:3", "G5281"}
     };
 
     @Override
@@ -270,8 +319,7 @@ public class MainActivity extends Activity {
         addButton("🔎 Căutare în Biblie", this::showSearch);
         addButton("📝 Note personale", this::showNotes);
         addButton("🔖 Marcaje", this::showBookmarks);
-        addButton("📚 Dicționar",
-            () -> comingSoon("Dicționar"));
+        addButton("📚 Dicționar biblic Strong", this::showDictionary);
         addButton("📖 Concordanță", this::showConcordance);
         addButton("✍ Comentarii", this::showCommentaries);
         addButton("⚙ Setări", this::showSettings);
@@ -282,16 +330,6 @@ public class MainActivity extends Activity {
 
         info.setGravity(Gravity.CENTER);
         content.addView(info);
-    }
-
-    private void comingSoon(String name) {
-        new AlertDialog.Builder(this)
-            .setTitle(name)
-            .setMessage(
-                "Acest modul va fi dezvoltat într-o versiune viitoare."
-            )
-            .setPositiveButton("OK", null)
-            .show();
     }
 
     // UTILITARE BIBLICE
@@ -435,7 +473,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // AFISARE VERSETE - CORECTATA PENTRU A NU SE SUPRAPUNE
+    // AFISARE VERSETE
 
     private void displayVerses(LinearLayout target) {
         try {
@@ -461,7 +499,7 @@ public class MainActivity extends Activity {
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.TOP);
-                row.setPadding(6, 12, 6, 12);
+                row.setPadding(6, 6 + verseSpacing, 6, 6 + verseSpacing);
 
                 TextView verseNumber = textView(number + ".", 15);
                 verseNumber.setTypeface(null, Typeface.BOLD);
@@ -478,9 +516,12 @@ public class MainActivity extends Activity {
                 verseText.setHorizontallyScrolling(false);
                 verseText.setIncludeFontPadding(true);
                 verseText.setLineSpacing(6, 1.15f);
-                verseText.setBreakStrategy(
-                    android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
-                );
+
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    verseText.setBreakStrategy(
+                        android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
+                    );
+                }
 
                 setVerseFont(verseText);
 
@@ -806,7 +847,7 @@ public class MainActivity extends Activity {
         addBackButton();
     }
 
-    // CONCORDANTA BIBLICA
+    // NORMALIZARE TEXT
 
     private String normalizeSearch(String value) {
         String result = Normalizer.normalize(
@@ -835,6 +876,164 @@ public class MainActivity extends Activity {
 
         return count;
     }
+
+    // DICTIONAR BIBLIC SI STRONG IN ROMANA
+
+    private void showDictionary() {
+        clearScreen("DICȚIONAR BIBLIC STRONG");
+
+        content.addView(textView(
+            "Caută un termen biblic sau teologic în română.",
+            16
+        ));
+
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Exemplu: har, credință, mântuire...");
+        content.addView(input);
+
+        Button search = button("Caută în dicționar");
+        content.addView(search);
+
+        Button strong = button("Deschide Strong în română");
+        content.addView(strong);
+
+        strong.setOnClickListener(v ->
+            openStrongDictionary(input.getText().toString().trim())
+        );
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results);
+
+        search.setOnClickListener(v -> {
+            String query = normalizeSearch(
+                input.getText().toString()
+            );
+
+            results.removeAllViews();
+
+            if (query.length() < 2) {
+                results.addView(textView(
+                    "Scrie cel puțin două caractere.", 15
+                ));
+                return;
+            }
+
+            int count = 0;
+
+            for (String[] entry : dictionaryEntries) {
+                if (normalizeSearch(entry[0]).contains(query) ||
+                    normalizeSearch(entry[1]).contains(query)) {
+
+                    Button item = button(entry[0] + "  →");
+                    results.addView(item);
+
+                    item.setOnClickListener(v ->
+                        showDictionaryEntry(entry)
+                    );
+
+                    count++;
+                }
+            }
+
+            if (count == 0) {
+                results.addView(textView(
+                    "Termenul nu se află în dicționarul local. Îl poți căuta în dicționarul Strong.",
+                    15
+                ));
+
+                Button online = button("Caută online în Strong");
+                results.addView(online);
+
+                online.setOnClickListener(v ->
+                    openStrongDictionary(input.getText().toString().trim())
+                );
+            } else {
+                results.addView(textView(
+                    "Termeni găsiți: " + count, 14
+                ));
+            }
+        });
+
+        Button all = button("Afișează toți termenii");
+        content.addView(all);
+
+        all.setOnClickListener(v -> {
+            results.removeAllViews();
+
+            for (String[] entry : dictionaryEntries) {
+                Button item = button(entry[0] + "  →");
+                results.addView(item);
+
+                item.setOnClickListener(x ->
+                    showDictionaryEntry(entry)
+                );
+            }
+        });
+
+        addBackButton();
+    }
+
+    private void showDictionaryEntry(String[] entry) {
+        String strongNumber = entry.length > 3 ? entry[3] : "";
+
+        String message =
+            "DEFINIȚIE\n\n" + entry[1] +
+            "\n\nREFERINȚE BIBLICE\n\n" + entry[2];
+
+        if (!strongNumber.isEmpty()) {
+            message += "\n\nNUMĂR STRONG ORIENTATIV\n\n" + strongNumber;
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle(entry[0])
+            .setMessage(message)
+            .setPositiveButton("Caută în Strong", (dialog, which) -> {
+                if (!strongNumber.isEmpty()) {
+                    openStrongDictionary(strongNumber);
+                } else {
+                    openStrongDictionary(entry[0]);
+                }
+            })
+            .setNegativeButton("Închide", null)
+            .show();
+    }
+
+    private void openStrongDictionary(String term) {
+        try {
+            if (term != null && !term.trim().isEmpty()) {
+                ClipboardManager clipboard =
+                    (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("Termen biblic", term)
+                    );
+                }
+            }
+
+            Intent intent = new Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://scriptura.ro/dictionar")
+            );
+
+            startActivity(intent);
+
+            if (term != null && !term.trim().isEmpty()) {
+                Toast.makeText(this,
+                    "Termenul a fost copiat. Lipește-l în căutarea de pe site.",
+                    Toast.LENGTH_LONG).show();
+            }
+
+        } catch (Exception e) {
+            Toast.makeText(this,
+                "Nu am putut deschide dicționarul.",
+                Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // CONCORDANTA BIBLICA
 
     private void showConcordance() {
         clearScreen("CONCORDANȚĂ BIBLICĂ");
